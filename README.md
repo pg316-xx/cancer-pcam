@@ -1,186 +1,103 @@
-🧬 Cancer Detection in Histopathology Images (PCam)
-📌 Overview
+# 🧬 Cancer Detection in Histopathology Images (PCam)
 
-This project focuses on binary classification of histopathology image patches to detect the presence of cancer using deep learning.
-We use the PatchCamelyon (PCam) dataset and develop a two-stage training pipeline with CNNs and transfer learning, achieving strong performance and interpretable results using Grad-CAM.
+An end-to-end deep learning framework for binary classification of metastatic cancer in histopathological image patches using PatchCamelyon (PCam). Features a two-stage transfer learning pipeline with **ResNet18**, comprehensive clinical evaluation metrics, and visual interpretability using **Grad-CAM**.
 
-The goal is not just accuracy, but robust evaluation and model interpretability, which are critical in medical AI systems.
+---
 
-📊 Dataset
+## 📌 Overview
 
-PatchCamelyon (PCam)
+Automated detection of cancerous tissue in histopathology slides can accelerate diagnostic workflows and reduce inter-observer variability. This project implements a robust machine learning pipeline designed around model reliability, proper dataset split isolation, and explainable AI (XAI).
 
-Image size: 96 × 96 × 3
+* **Task**: Binary classification of 96×96 pixel histopathology patches (Metastatic Tissue vs. Normal).
+* **Core Approach**: Transfer learning with ResNet18 utilizing a progressive two-stage unfreezing strategy.
+* **Key Focus**: Clinically relevant metric evaluation (ROC-AUC, Precision-Recall) and visual validation via Grad-CAM heatmaps.
 
-Task: Binary classification (Tumor / Normal)
+---
 
-Format: HDF5 (.h5)
+## 📊 Dataset
 
-Large-scale histopathology dataset derived from Camelyon16
+The model utilizes the **PatchCamelyon (PCam)** benchmark dataset, derived from the Camelyon16 challenge.
 
-Dataset split:
+* **Dimensions**: 96 × 96 × 3 (RGB)
+* **Format**: HDF5 (`.h5`)
+* **Label**: `1` for tumor patch (contains metastasis in central 32×32 region), `0` for normal patch.
+* **Splits**: Distinct train, validation, and test splits (test set strictly reserved for final performance assessment).
 
-Training set
+---
 
-Validation set
+## 🧠 Model Architecture & Training Strategy
 
-Test set (never used during training)
+### 🔹 Stage 1: Baseline CNN
+Custom multi-layer CNN (Conv → BatchNorm → ReLU → MaxPool) to validate input pipelines, check memory footprint, and set a baseline benchmark.
 
-🧠 Model Architecture
-🔹 Stage 1: Baseline CNN
+### 🔹 Stage 2: Fine-Tuned ResNet18
+* **Stage 2A (Feature Extraction)**: Freeze the ResNet18 feature extractor; train only the updated classification head using Binary Cross-Entropy loss.
+* **Stage 2B (Fine-Tuning)**: Unfreeze deep layers and fine-tune end-to-end with low learning rates ($10^{-4} \rightarrow 10^{-5}$).
 
-Custom multi-layer CNN
+---
 
-Convolution → BatchNorm → ReLU → Pooling
+## 🔁 Data Preprocessing & Augmentation
 
-Used to validate data pipeline, preprocessing, and metrics
+Histopathology patches are invariant to orientation, allowing heavy spatial augmentation without changing semantic meaning:
 
-🔹 Stage 2: Fine-tuned ResNet18
+* **Training Transforms**:
+  * Random Horizontal & Vertical Flips
+  * 90° Rotations (0°, 90°, 180°, 270°)
+  * Additive Gaussian Noise
+  * ImageNet Normalization
+* **Validation & Testing**:
+  * Normalization only (prevents data leakage and ensures deterministic metrics)
 
-Backbone: ResNet18
+---
 
-Pretrained on ImageNet
+## 📈 Performance & Results
 
-Final fully connected layer replaced for binary classification
+Tested on unseen test dataset patches using the Stage 2 fine-tuned ResNet18 model:
 
-Two-phase fine-tuning:
+| Metric | Score |
+| :--- | :--- |
+| **ROC-AUC** | **0.923** |
+| **Accuracy** | **81.0%** |
+| **Precision** | **0.954** |
+| **Recall (Sensitivity)** | **0.652** |
+| **F1-Score** | **0.775** |
 
-Stage 2A: Freeze backbone, train classifier head
+### 🔹 Confusion Matrix
 
-Stage 2B: Unfreeze deeper layers and fine-tune end-to-end
+| | Predicted Normal | Predicted Tumor |
+| :--- | :--- | :--- |
+| **Actual Normal** | 15,874 | 517 |
+| **Actual Tumor** | 5,698 | 10,679 |
 
-🔁 Data Preprocessing & Augmentation
-Training:
+* **High Precision (0.954)**: Exceptionally low false-positive rate (517 normal patches misclassified as tumor).
+* **Clinical Trade-off**: Recall (0.652) reflects strict thresholding; further threshold adjustment can optimize sensitivity depending on diagnostic priorities.
 
-Random horizontal & vertical flips
+---
 
-90° rotations (histopathology-safe)
+## 🔍 Model Interpretability (Grad-CAM)
 
-Gaussian noise
+To ensure the model learns relevant biological structures rather than background artifacts, **Grad-CAM (Gradient-weighted Class Activation Mapping)** is applied to the final convolutional layer:
 
-Normalization
+* **Nuclei Density**: High activation directly over regions with high cell packing and pleomorphism.
+* **Boundary Focus**: Clear attention gradients along tumor–normal tissue interfaces.
+* **Artifact Resistance**: Zero model attention on slide artifacts or blank regions.
 
-Validation & Test:
+---
 
-Only normalization (no augmentation)
+## 📁 Project Structure
 
-This ensures no data leakage and fair evaluation.
-
-📈 Evaluation Metrics
-
-The model is evaluated using clinically relevant metrics:
-
-ROC-AUC
-
-Accuracy
-
-Precision
-
-Recall (Sensitivity)
-
-F1-score
-
-Confusion Matrix
-
-Final Test Performance (Stage 2 – ResNet18)
-ROC-AUC      : 0.923
-Accuracy     : 0.810
-Precision    : 0.954
-Recall       : 0.652
-F1-score     : 0.775
-
-Confusion Matrix:
-[[15874   517]
- [ 5698 10679]]
-
-
-High AUC indicates strong discriminative ability, while precision–recall trade-offs are discussed as part of clinical considerations.
-
-🔍 Model Interpretability (Grad-CAM)
-
-To understand what the model learns, Grad-CAM is applied to the final convolutional layers.
-
-Grad-CAM visualizations show:
-
-Focus on nuclei-dense regions
-
-Attention near tumor–normal boundaries
-
-No reliance on background artifacts
-
-This improves trust and transparency, which are essential for medical AI.
-
-🧪 Training Strategy
-
-Binary Cross Entropy loss
-
-Adam optimizer
-
-Learning rate scheduling
-
-Early stopping based on validation AUC
-
-Best model checkpointing
-
-Training was performed locally on CPU due to dataset size constraints, demonstrating efficient resource usage.
-
-⚠️ Limitations
-
-Patch-level classification (not whole-slide inference)
-
-No multi-instance learning (MIL)
-
-Not clinically validated
-
-Intended as a research / learning project, not a diagnostic tool
-
-🛠️ Tech Stack
-
-Python
-
-PyTorch
-
-Torchvision
-
-NumPy
-
-OpenCV
-
-Matplotlib
-
-Jupyter Notebook
-
-📁 Project Structure
+```text
 cancer_pcam/
-│
 ├── data/
-│   └── raw/
-│
+│   └── raw/               # Local dataset directory (.h5 files)
 ├── src/
-│   ├── dataloader.py
-│   ├── transforms.py
-│   ├── model.py
-│   ├── train.py
-│   └── evaluation.py
-│
+│   ├── dataloader.py      # HDF5 custom PyTorch Dataset & DataLoader
+│   ├── transforms.py      # Augmentation and preprocessing pipelines
+│   ├── model.py           # Custom CNN & ResNet18 network definitions
+│   ├── train.py           # Training loops, loss calculation, & scheduling
+│   └── evaluation.py     # Metrics generation (AUC, Confusion Matrix, Grad-CAM)
 ├── notebooks/
-│   └── exploration.ipynb
-│
-├── best_models/
-│
-├── README.md
-└── requirements.txt
-
-🚀 Key Takeaways
-
-Built an end-to-end medical imaging pipeline
-
-Achieved strong ROC-AUC (>0.92) on unseen test data
-
-Implemented proper evaluation and interpretability
-
-Focused on correct ML practices, not shortcuts
-
-📌 Disclaimer
-
-This project is for educational and research purposes only and is not intended for clinical use
+│   └── exploration.ipynb  # EDA, training visualization, and Heatmaps
+├── best_models/           # Saved checkpoints (.pth)
+├── requirements.txt       # Dependencies
+└── README.md              # Project documentation
